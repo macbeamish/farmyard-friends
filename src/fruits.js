@@ -12,3 +12,25 @@ export const FRUITS = [
   { id: "mango", name: "mango", phrase: "a mango" },
   { id: "cherries", name: "cherries", phrase: "cherries" },
 ]
+
+export const COLOUR_FRUITS = [
+  { id: "apple", name: "apple", colour: "red" },
+  { id: "banana", name: "banana", colour: "yellow" },
+  { id: "orange", name: "orange", colour: "orange" },
+  { id: "grapes", name: "grapes", colour: "purple" },
+  { id: "strawberry", name: "strawberry", colour: "red" },
+  { id: "pear", name: "pear", colour: "green" },
+  { id: "kiwi", name: "kiwi", colour: "green" },
+  { id: "watermelon", name: "watermelon", colour: "red" },
+  { id: "pineapple", name: "pineapple", colour: "yellow" },
+  { id: "lemon", name: "lemon", colour: "yellow" },
+  { id: "mango", name: "mango", colour: "orange" },
+  { id: "cherries", name: "cherries", colour: "red" },
+  { id: "coconut", name: "coconut", colour: "brown" },
+  { id: "apricot", name: "apricot", colour: "orange" },
+  { id: "peach", name: "peach", colour: "pink" },
+  { id: "grapefruit", name: "grapefruit", colour: "pink" },
+  { id: "pomegranate", name: "pomegranate", colour: "red" },
+  { id: "plum", name: "plum", colour: "purple" },
+  { id: "melon", name: "melon", colour: "green" },
+]

@@ -43,6 +43,14 @@ export function eatLine(animal, fruit) {
   return single(`eat-${animal.id}-${fruit.id}`, `The ${animal.name} is eating ${fruit.phrase}.`)
 }
 
+export function boyOrGirlLine() {
+  return single("ask-boy-girl", "Are you a boy or are you a girl?")
+}
+
+export function colourLine(fruit) {
+  return single(`colour-${fruit.id}`, `Colour the ${fruit.name} ${fruit.colour}.`)
+}
+
 function whereLine(animal) {
   return single(`where-${animal.id}`, `Where is the ${animal.name}?`)
 }
@@ -57,11 +65,11 @@ function saysLine(animal) {
 
 export function promptFor(round, animal, index, kind = "ask") {
   if (kind === "yes") return yesLine(animal)
-  if (round === 3 && animal.id === "bunny") {
+  if (round === 4 && animal.id === "bunny") {
     return single("hop-hop", "Which animal goes hop hop?")
   }
-  if (round === 3) return saysLine(animal)
-  if (round === 4) return whereLine(animal)
+  if (round === 4) return saysLine(animal)
+  if (round === 5) return whereLine(animal)
   return single(`save-${animal.id}`, `Save the ${animal.name}.`)
 }
 

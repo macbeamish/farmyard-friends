@@ -1,7 +1,8 @@
 import { FEED_ANIMALS, MEMORY_ANIMALS } from "./animals.js"
 import { preloadVoices, unlockAudio, warmClip } from "./audio.js"
+import { createColour } from "./colour.js"
 import { createFeed } from "./feed.js"
-import { FRUITS } from "./fruits.js"
+import { COLOUR_FRUITS, FRUITS } from "./fruits.js"
 import { createGame } from "./game.js"
 import { clip } from "./lines.js"
 import { createMemory } from "./memory.js"
@@ -9,6 +10,8 @@ import { createFarm } from "./scene.js"
 
 const base = import.meta.env.BASE_URL
 for (const fruit of FRUITS) warmClip(`${base}audio/name-${fruit.id}.mp3`)
+for (const fruit of COLOUR_FRUITS) warmClip(`${base}audio/colour-${fruit.id}.mp3`)
+warmClip(`${base}audio/ask-boy-girl.mp3`)
 for (const animal of MEMORY_ANIMALS) warmClip(`${base}audio/name-${animal.id}.mp3`)
 
 const stage = document.querySelector("#stage")
@@ -30,6 +33,7 @@ const fullStart = document.querySelector("#full-start")
 const hud = document.querySelector("#hud")
 const memory = createMemory(document.querySelector("#memory"))
 const feed = createFeed(document.querySelector("#feed"))
+const colour = createColour(document.querySelector("#colour"))
 
 function setCaption(text) {
   caption.textContent = text
@@ -82,6 +86,7 @@ const ui = {
   showEnd,
   memory,
   feed,
+  colour,
   onAgain(handler) {
     again.addEventListener("click", handler)
   },
