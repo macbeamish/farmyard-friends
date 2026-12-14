@@ -51,6 +51,10 @@ export function colourLine(fruit) {
   return single(`colour-${fruit.id}`, `Colour the ${fruit.name} ${fruit.colour}.`)
 }
 
+export function whereColourLine(colour) {
+  return single(`where-colour-${colour}`, `Where is the ${colour} colour?`)
+}
+
 function whereLine(animal) {
   return single(`where-${animal.id}`, `Where is the ${animal.name}?`)
 }
@@ -65,11 +69,11 @@ function saysLine(animal) {
 
 export function promptFor(round, animal, index, kind = "ask") {
   if (kind === "yes") return yesLine(animal)
-  if (round === 4 && animal.id === "bunny") {
+  if (round === 5 && animal.id === "bunny") {
     return single("hop-hop", "Which animal goes hop hop?")
   }
-  if (round === 4) return saysLine(animal)
-  if (round === 5) return whereLine(animal)
+  if (round === 5) return saysLine(animal)
+  if (round === 6) return whereLine(animal)
   return single(`save-${animal.id}`, `Save the ${animal.name}.`)
 }
 

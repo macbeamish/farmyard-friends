@@ -1,6 +1,7 @@
 import { FEED_ANIMALS, MEMORY_ANIMALS } from "./animals.js"
 import { preloadVoices, unlockAudio, warmClip } from "./audio.js"
 import { createColour } from "./colour.js"
+import { createPicture } from "./picture-round.js"
 import { createFeed } from "./feed.js"
 import { COLOUR_FRUITS, FRUITS } from "./fruits.js"
 import { createGame } from "./game.js"
@@ -12,6 +13,9 @@ const base = import.meta.env.BASE_URL
 for (const fruit of FRUITS) warmClip(`${base}audio/name-${fruit.id}.mp3`)
 for (const fruit of COLOUR_FRUITS) warmClip(`${base}audio/colour-${fruit.id}.mp3`)
 warmClip(`${base}audio/ask-boy-girl.mp3`)
+for (const colourName of ["red", "orange", "yellow", "green", "blue", "purple", "pink", "brown", "grey", "black", "white", "beige"]) {
+  warmClip(`${base}audio/where-colour-${colourName}.mp3`)
+}
 for (const animal of MEMORY_ANIMALS) warmClip(`${base}audio/name-${animal.id}.mp3`)
 
 const stage = document.querySelector("#stage")
@@ -33,7 +37,9 @@ const fullStart = document.querySelector("#full-start")
 const hud = document.querySelector("#hud")
 const memory = createMemory(document.querySelector("#memory"))
 const feed = createFeed(document.querySelector("#feed"))
-const colour = createColour(document.querySelector("#colour"))
+const colourRoot = document.querySelector("#colour")
+const picture = createPicture(colourRoot)
+const colour = createColour(colourRoot)
 
 function setCaption(text) {
   caption.textContent = text
@@ -86,6 +92,7 @@ const ui = {
   showEnd,
   memory,
   feed,
+  picture,
   colour,
   onAgain(handler) {
     again.addEventListener("click", handler)

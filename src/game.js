@@ -4,34 +4,38 @@ import { FRUITS } from "./fruits.js"
 import { promptFor } from "./lines.js"
 import { burstStarsAt } from "./stars.js"
 
-const LAST_ROUND = 7
+const LAST_ROUND = 8
 
 const ROUNDS = {
   1: {
+    help: "Where is the colour? Tap the paint.",
+    helpRu: "Где этот цвет? Нажми на краску.",
+  },
+  2: {
     help: "Colour the fruit. Drag the paint onto the picture.",
     helpRu: "Раскрась фрукт, перетащив краску на картинку.",
   },
-  2: {
+  3: {
     help: "Match each fruit with its name.",
     helpRu: "Соедини каждый фрукт с его названием.",
   },
-  3: {
+  4: {
     help: "Feed the animals by dragging the fruit to them.",
     helpRu: "Покорми животных, перетащив к ним фрукты.",
   },
-  4: {
+  5: {
     help: "Tap the animal that makes the sound.",
     helpRu: "Нажми на животное, которое издаёт этот звук.",
   },
-  5: {
+  6: {
     help: "Tap the animal you hear.",
     helpRu: "Нажми на животное, которое слышишь.",
   },
-  6: {
+  7: {
     help: "Match each animal with its name.",
     helpRu: "Соедини каждое животное с его названием.",
   },
-  7: {
+  8: {
     help: "Tap the animal you hear to save it.",
     helpRu: "Нажми на животное, которое слышишь, чтобы спасти его.",
   },
@@ -77,10 +81,11 @@ export function createGame(farm, ui) {
     farm.resetVisuals()
     ui.memory.hide()
     ui.feed.hide()
+    ui.picture.hide()
     ui.colour.hide()
     ui.showHud()
     ui.setRound(ROUNDS[1])
-    ui.setProgress(0, 10)
+    ui.setProgress(0, 12)
     await beginRound(my)
   }
 
@@ -88,23 +93,28 @@ export function createGame(farm, ui) {
     ui.setRound(ROUNDS[round])
     ui.memory.hide()
     ui.feed.hide()
+    ui.picture.hide()
     ui.colour.hide()
-    if (round === 1 || round === 2 || round === 3 || round === 6) farm.hideAnimals()
+    if (round === 1 || round === 2 || round === 3 || round === 4 || round === 7) farm.hideAnimals()
     else if (round === LAST_ROUND) farm.showMonsters()
     else farm.showBigAnimals()
     if (round === 1) {
-      await runColour(my)
+      await runPicture(my)
       return
     }
     if (round === 2) {
-      await runMemory(my, FRUITS)
+      await runColour(my)
       return
     }
     if (round === 3) {
+      await runMemory(my, FRUITS)
+      return
+    }
+    if (round === 4) {
       await runFeed(my)
       return
     }
-    if (round === 6) {
+    if (round === 7) {
       await runMemory(my, MEMORY_ANIMALS)
       return
     }
@@ -143,6 +153,30 @@ export function createGame(farm, ui) {
     })
     if (my !== turn) return
     ui.memory.hide()
+    await completeRound(my)
+  }
+
+  async function runPicture(my) {
+    waiting = false
+    ui.setReady(false)
+    ui.setProgress(0, 12)
+    ui.setCaption("")
+    current = null
+    if (my !== turn) return
+    await ui.picture.play({
+      isCurrent: () => my === turn,
+      onProgress(done) {
+        ui.setProgress(done, 12)
+      },
+      onLine(line) {
+        if (my !== turn) return
+        current = line
+        ui.setCaption(line.text)
+        speakLine(line)
+      },
+    })
+    if (my !== turn) return
+    ui.picture.hide()
     await completeRound(my)
   }
 
@@ -213,6 +247,7 @@ export function createGame(farm, ui) {
     stopSpeaking()
     ui.memory.hide()
     ui.feed.hide()
+    ui.picture.hide()
     ui.colour.hide()
     farm.resetVisuals()
     if (round >= LAST_ROUND) {
@@ -224,7 +259,7 @@ export function createGame(farm, ui) {
   }
 
   async function onPick(id) {
-    if (round < 4 || round === 6 || !waiting) return
+    if (round < 5 || round === 7 || !waiting) return
     const my = turn
     const animal = queue[index]
     if (id !== animal.id) {
@@ -245,7 +280,7 @@ export function createGame(farm, ui) {
     ui.setReady(false)
     ui.setProgress(index + 1, queue.length)
     farm.celebrate(animal.id)
-    if (round === 5 || round === LAST_ROUND) {
+    if (round === 6 || round === LAST_ROUND) {
       const box = farm.screenBox(animal.id)
       if (box) burstStarsAt(box)
       const leaving = round === LAST_ROUND ? farm.dismissMonster(animal.id) : null

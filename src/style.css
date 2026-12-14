@@ -508,6 +508,28 @@ button.primary:focus-visible {
   animation: mem-shake 0.36s ease;
 }
 
+.colour-page.scene [data-colour] {
+  fill: #fffdf8;
+  transition: fill 0.35s ease;
+}
+
+.colour-page.scene.got-red [data-colour="red"] { fill: #e23d3d; }
+.colour-page.scene.got-orange [data-colour="orange"] { fill: #f3922d; }
+.colour-page.scene.got-yellow [data-colour="yellow"] { fill: #f5d234; }
+.colour-page.scene.got-green [data-colour="green"] { fill: #5aaa45; }
+.colour-page.scene.got-blue [data-colour="blue"] { fill: #4a90d9; }
+.colour-page.scene.got-purple [data-colour="purple"] { fill: #8a5fd3; }
+.colour-page.scene.got-pink [data-colour="pink"] { fill: #f48cb4; }
+.colour-page.scene.got-brown [data-colour="brown"] { fill: #8b5a34; }
+.colour-page.scene.got-grey [data-colour="grey"] { fill: #9aa0a6; }
+.colour-page.scene.got-black [data-colour="black"] { fill: #2a2a2a; }
+.colour-page.scene.got-white [data-colour="white"] { fill: #ffffff; }
+.colour-page.scene.got-beige [data-colour="beige"] { fill: #e7d2b0; }
+
+.paint-can.is-used {
+  opacity: 0.45;
+}
+
 .paint-brush {
   position: fixed;
   z-index: 30;
