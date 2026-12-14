@@ -33,7 +33,7 @@ function shuffle(list) {
 
 const SCENES = {
   santa: { file: "santa", w: 1448, h: 1086, v: 7 },
-  friends: { file: "friends", w: 1086, h: 716, v: 1 },
+  friends: { file: "friends", w: 1086, h: 716, v: 2 },
 }
 
 function sceneMarkup(scene) {

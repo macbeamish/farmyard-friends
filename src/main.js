@@ -248,7 +248,6 @@ skip.addEventListener("click", () => {
 playButton.addEventListener("click", () => {
   if (!game || playButton.disabled) return
   unlockAudio()
-  screen.orientation?.lock?.("landscape").catch(() => {})
   overlay.hidden = true
   game.start()
 })

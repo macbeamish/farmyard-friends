@@ -98,15 +98,33 @@ def build(line, color, prefix):
     paper = ndimage.binary_dilation(paper, iterations=1)
     names = classify(color)
     height, width = grey.shape
+    # The coloured page has its own black outlines, a few pixels off the
+    # line drawing. Leave that echo out so each stroke is drawn once.
+    alpha_f = np.clip((236 - grey) * 3.2, 0, 255)
+    visible = alpha_f > 40
+    near_line = ndimage.distance_transform_edt(~visible) <= 8
+    echo = (color.mean(axis=2) < 85) & near_line
+    # Fill the gap the removed outline left with the neighbouring colour,
+    # stopping at the line drawing so the stroke stays single.
+    valid = paper & ~echo
+    _, (iy, ix) = ndimage.distance_transform_edt(~valid, return_indices=True)
+    gap = paper & ~visible & echo
+    names = names.copy()
+    names[gap] = names[iy[gap], ix[gap]]
+    source = color.copy()
+    source[gap] = color[iy[gap], ix[gap]]
 
     preview = np.full((height, width, 3), 255, dtype=np.uint8)
     for name in NAMES:
-        mask = paper & (names == name)
+        mask = paper & ~visible & (names == name)
         layer = np.zeros((height, width, 4), dtype=np.uint8)
-        layer[mask, :3] = color[mask]
+        layer[mask, :3] = source[mask]
         layer[mask, 3] = 255
-        Image.fromarray(layer).save(ART / f"{prefix}-{name}.png")
-        preview[mask] = color[mask]
+        out = ART / f"{prefix}-{name}.png"
+        tmp = ART / f".{prefix}-{name}.tmp.png"
+        Image.fromarray(layer).save(tmp)
+        tmp.replace(out)
+        preview[mask] = source[mask]
         print(f"{prefix} {name:7} {int(mask.sum())}")
 
     alpha = np.clip((236 - grey) * 3.2, 0, 255).astype(np.uint8)

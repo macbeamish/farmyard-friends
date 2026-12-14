@@ -460,11 +460,11 @@ button.primary:focus-visible {
 }
 
 #colour.is-paint {
-  display: grid;
-  grid-template-columns: minmax(72px, 92px) minmax(0, 1fr) minmax(72px, 92px);
-  gap: 8px;
-  align-items: stretch;
-  justify-items: stretch;
+  --swatch: clamp(44px, calc((100cqh - 28px) / 6.35), 104px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   container-type: size;
 }
 
@@ -500,34 +500,24 @@ button.primary:focus-visible {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 6px;
-  width: 100%;
-  height: 100%;
+  align-self: stretch;
+  gap: 4px;
+  width: var(--swatch);
+  flex: 0 0 var(--swatch);
   min-height: 0;
 }
 
 .paint-can {
   position: relative;
-  flex: 1;
-  min-height: 28px;
+  flex: 0 0 var(--swatch);
+  width: var(--swatch);
+  height: var(--swatch);
   border: 2px solid rgba(61, 41, 20, 0.35);
-  border-radius: 6px 6px 12px 12px;
-  background: var(--paint);
-  box-shadow: inset 0 7px 0 rgba(255, 255, 255, 0.35), 0 3px 0 rgba(61, 41, 20, 0.18);
-  touch-action: none;
-  appearance: none;
-}
-
-.paint-can::before {
-  content: "";
-  position: absolute;
-  left: 10%;
-  right: 10%;
-  top: -7px;
-  height: 12px;
   border-radius: 8px;
   background: var(--paint);
-  border: 2px solid rgba(61, 41, 20, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  touch-action: none;
+  appearance: none;
 }
 
 .colour-page {
@@ -546,7 +536,11 @@ button.primary:focus-visible {
 }
 
 #colour.is-paint .colour-page {
-  width: min(100%, calc((100cqh - 8px) * var(--scene-w, 1448) / var(--scene-h, 1086)));
+  flex: 0 1 auto;
+  width: min(
+    calc(100cqw - (2 * var(--swatch)) - 16px),
+    calc(100cqh * var(--scene-w, 1448) / var(--scene-h, 1086))
+  );
   height: auto;
   max-width: 100%;
   max-height: 100%;
@@ -557,7 +551,7 @@ button.primary:focus-visible {
 
 html:fullscreen #colour.is-paint,
 html.is-filled #colour.is-paint {
-  --can: clamp(92px, 12cqh, 140px);
+  --swatch: clamp(56px, calc((100cqh - 36px) / 6.35), 112px);
   position: absolute;
   left: 0;
   right: 0;
@@ -567,9 +561,8 @@ html.is-filled #colour.is-paint {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  padding: 8px 16px;
-  grid-template-columns: none;
+  gap: 8px;
+  padding: 8px 12px;
   container-type: size;
 }
 
@@ -581,7 +574,7 @@ html.is-filled #colour.is-paint .colour-page {
   transform: none;
   flex: 0 1 auto;
   width: min(
-    calc(100cqw - (2 * var(--can)) - 64px),
+    calc(100cqw - (2 * var(--swatch)) - 32px),
     calc((100cqh - 16px) * var(--scene-w, 1448) / var(--scene-h, 1086))
   );
   height: auto;
@@ -596,12 +589,9 @@ html.is-filled #colour.is-paint .colour-page {
 
 html:fullscreen #colour.is-paint .paint-col,
 html.is-filled #colour.is-paint .paint-col {
-  flex: 0 0 var(--can);
-  width: var(--can);
-  height: min(
-    calc((100cqw - (2 * var(--can)) - 64px) * var(--scene-h, 1086) / var(--scene-w, 1448)),
-    calc(100cqh - 16px)
-  );
+  flex: 0 0 var(--swatch);
+  width: var(--swatch);
+  height: auto;
   align-self: center;
 }
 
@@ -1188,6 +1178,20 @@ html.is-filled #topbar {
 
 #rotate {
   display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px;
+  background: #2a1c12;
+  color: #fff8ee;
+  text-align: center;
+  font-size: clamp(1.4rem, 5vw, 2.2rem);
+  font-weight: 800;
+  line-height: 1.25;
 }
 
 @media (max-width: 900px) {
@@ -1207,6 +1211,16 @@ html.is-filled #topbar {
 }
 
 @media (orientation: portrait) {
+  #rotate {
+    display: flex;
+  }
+
+  #opening-bg,
+  #stage,
+  #overlay {
+    visibility: hidden;
+  }
+
   #topbar {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
