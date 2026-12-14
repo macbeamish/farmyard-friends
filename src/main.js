@@ -97,8 +97,13 @@ const ui = {
 preloadVoices()
 
 function fitViewport() {
+  const width = window.visualViewport?.width || window.innerWidth
   const height = window.visualViewport?.height || window.innerHeight
-  document.documentElement.style.setProperty("--app-height", `${Math.round(height)}px`)
+  const turned = height > width
+  const root = document.documentElement
+  root.classList.toggle("is-turned", turned)
+  root.style.setProperty("--app-width", `${Math.round(turned ? height : width)}px`)
+  root.style.setProperty("--app-height", `${Math.round(turned ? width : height)}px`)
 }
 
 fitViewport()

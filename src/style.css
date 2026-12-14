@@ -33,7 +33,23 @@ button,
 }
 
 #app {
+  width: 100%;
   height: var(--app-height, 100dvh);
+}
+
+html.is-turned,
+html.is-turned body {
+  overflow: hidden;
+}
+
+html.is-turned #app {
+  position: fixed;
+  top: 0;
+  left: 100%;
+  width: var(--app-width);
+  height: var(--app-height);
+  transform: rotate(90deg);
+  transform-origin: top left;
 }
 
 #stage {
@@ -1176,24 +1192,6 @@ html.is-filled #topbar {
   }
 }
 
-#rotate {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 28px;
-  background: #2a1c12;
-  color: #fff8ee;
-  text-align: center;
-  font-size: clamp(1.4rem, 5vw, 2.2rem);
-  font-weight: 800;
-  line-height: 1.25;
-}
-
 @media (max-width: 900px) {
   #colour {
     padding-bottom: 74px;
@@ -1207,87 +1205,6 @@ html.is-filled #topbar {
     flex-basis: 54px;
     width: 54px;
     height: 64px;
-  }
-}
-
-@media (orientation: portrait) {
-  #rotate {
-    display: flex;
-  }
-
-  #opening-bg,
-  #stage,
-  #overlay {
-    visibility: hidden;
-  }
-
-  #topbar {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      "hud hud hud"
-      "again full skip";
-    align-items: center;
-    gap: 4px;
-  }
-
-  button.ghost:not(.icon) {
-    width: auto;
-    justify-self: center;
-    padding: 3px 8px;
-    font-size: 0.64rem;
-    line-height: 1.05;
-  }
-
-  button.icon {
-    width: 40px;
-    height: 40px;
-  }
-
-  button.icon svg {
-    width: 22px;
-    height: 22px;
-  }
-
-  .caption-card {
-    padding: 3px 8px 4px;
-    border-radius: 12px;
-  }
-
-  #round-help,
-  #round-help-ru {
-    display: inline;
-    font-size: 0.58rem;
-    line-height: 1.1;
-  }
-
-  #round-help-ru::before {
-    content: " · ";
-  }
-
-  #caption {
-    min-height: 0;
-    font-size: 0.84rem;
-    line-height: 1.15;
-  }
-
-  #progress {
-    margin-top: 2px;
-    gap: 4px;
-  }
-
-  .dot {
-    width: 6px;
-    height: 6px;
-  }
-
-  #feed-animals {
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: repeat(4, 1fr);
-  }
-
-  #memory.is-fruit #memory-board {
-    grid-template-columns: repeat(4, 1fr);
-    grid-template-rows: repeat(6, 1fr);
   }
 }
 
