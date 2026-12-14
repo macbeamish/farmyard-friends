@@ -8,12 +8,12 @@ const LAST_ROUND = 8
 
 const ROUNDS = {
   1: {
-    help: "Where is the colour? Tap the paint.",
-    helpRu: "Где этот цвет? Нажми на краску.",
+    help: "Choose the colour.",
+    helpRu: "Выбери цвет.",
   },
   2: {
-    help: "Colour the fruit. Drag the paint onto the picture.",
-    helpRu: "Раскрась фрукт, перетащив краску на картинку.",
+    help: "Choose the colour.",
+    helpRu: "Выбери цвет.",
   },
   3: {
     help: "Match each fruit with its name.",
@@ -82,7 +82,6 @@ export function createGame(farm, ui) {
     ui.memory.hide()
     ui.feed.hide()
     ui.picture.hide()
-    ui.colour.hide()
     ui.showHud()
     ui.setRound(ROUNDS[1])
     ui.setProgress(0, 12)
@@ -94,16 +93,15 @@ export function createGame(farm, ui) {
     ui.memory.hide()
     ui.feed.hide()
     ui.picture.hide()
-    ui.colour.hide()
     if (round === 1 || round === 2 || round === 3 || round === 4 || round === 7) farm.hideAnimals()
     else if (round === LAST_ROUND) farm.showMonsters()
     else farm.showBigAnimals()
     if (round === 1) {
-      await runPicture(my)
+      await runPicture(my, "santa")
       return
     }
     if (round === 2) {
-      await runColour(my)
+      await runPicture(my, "friends")
       return
     }
     if (round === 3) {
@@ -156,51 +154,37 @@ export function createGame(farm, ui) {
     await completeRound(my)
   }
 
-  async function runPicture(my) {
+  async function runPicture(my, scene) {
     waiting = false
     ui.setReady(false)
     ui.setProgress(0, 12)
     ui.setCaption("")
     current = null
     if (my !== turn) return
-    await ui.picture.play({
-      isCurrent: () => my === turn,
-      onProgress(done) {
-        ui.setProgress(done, 12)
-      },
-      onLine(line) {
-        if (my !== turn) return
-        current = line
-        ui.setCaption(line.text)
-        speakLine(line)
-      },
-    })
-    if (my !== turn) return
+    let choice = "again"
+    while (choice === "again") {
+      if (my !== turn) return
+      choice = await ui.picture.play({
+        scene,
+        isCurrent: () => my === turn,
+        onProgress(done) {
+          ui.setProgress(done, 12)
+        },
+        onLine(line) {
+          if (my !== turn) return
+          current = line
+          ui.setCaption(line.text)
+          speakLine(line)
+        },
+        clearLine() {
+          current = null
+          ui.setCaption("")
+          stopSpeaking()
+        },
+      })
+    }
+    if (my !== turn || choice !== "next") return
     ui.picture.hide()
-    await completeRound(my)
-  }
-
-  async function runColour(my) {
-    waiting = false
-    ui.setReady(false)
-    ui.setProgress(0, 10)
-    ui.setCaption("")
-    current = null
-    if (my !== turn) return
-    await ui.colour.play({
-      isCurrent: () => my === turn,
-      onProgress(done) {
-        ui.setProgress(done, 10)
-      },
-      onLine(line) {
-        if (my !== turn) return
-        current = line
-        ui.setCaption(line.text)
-        speakLine(line)
-      },
-    })
-    if (my !== turn) return
-    ui.colour.hide()
     await completeRound(my)
   }
 
@@ -248,7 +232,6 @@ export function createGame(farm, ui) {
     ui.memory.hide()
     ui.feed.hide()
     ui.picture.hide()
-    ui.colour.hide()
     farm.resetVisuals()
     if (round >= LAST_ROUND) {
       ui.showEnd()

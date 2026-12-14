@@ -1,7 +1,8 @@
-import { playChime } from "./audio.js"
-import { boyOrGirlLine, whereColourLine } from "./lines.js"
-import { PICTURE_SETS, sceneSvg } from "./scene-pictures.js"
-import { burstStars } from "./stars.js"
+import { playCheer, playChime } from "./audio.js"
+import { whereColourLine } from "./lines.js"
+import { burstStars, launchFireworks } from "./stars.js"
+
+const base = import.meta.env.BASE_URL
 
 const LEFT = ["red", "orange", "yellow", "green", "blue", "purple"]
 const RIGHT = ["pink", "brown", "grey", "black", "white", "beige"]
@@ -21,27 +22,27 @@ const PAINT = {
   beige: "#e7d2b0",
 }
 
-const cursor = { boy: 0, girl: 0 }
-
-function personSvg(kind) {
-  const dress = kind === "girl" ? "#f48cb4" : "#4a90d9"
-  const hair = kind === "girl" ? "#8b5a34" : "#2a2a2a"
-  return `<svg viewBox="0 0 160 210" aria-hidden="true">
-    <circle cx="80" cy="58" r="32" fill="#e7d2b0" stroke="#2c241c" stroke-width="3"/>
-    <path d="${kind === "girl" ? "M48 58c2-28 22-40 32-40s30 12 32 40c-8 10-18 8-32 8s-24 2-32-8z" : "M50 62c0-30 14-42 30-42s30 12 30 42c-6 4-14-4-30-4s-24 8-30 4z"}" fill="${hair}" stroke="#2c241c" stroke-width="3"/>
-    <circle cx="68" cy="58" r="3" fill="#2a2a2a"/>
-    <circle cx="92" cy="58" r="3" fill="#2a2a2a"/>
-    <path d="M70 70c6 6 14 6 20 0" fill="none" stroke="#2c241c" stroke-width="2.5" stroke-linecap="round"/>
-    <path d="M48 108c0-18 14-28 32-28s32 10 32 28v46H48z" fill="${dress}" stroke="#2c241c" stroke-width="3"/>
-    <path d="M58 154v36M102 154v36" fill="none" stroke="#2c241c" stroke-width="3" stroke-linecap="round"/>
-  </svg>`
+function shuffle(list) {
+  const copy = [...list]
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[copy[i], copy[j]] = [copy[j], copy[i]]
+  }
+  return copy
 }
 
-function nextScene(kind) {
-  const list = PICTURE_SETS[kind]
-  const id = list[cursor[kind] % list.length]
-  cursor[kind] += 1
-  return id
+const SCENES = {
+  santa: { file: "santa", w: 1448, h: 1086, v: 7 },
+  friends: { file: "friends", w: 1086, h: 716, v: 1 },
+}
+
+function sceneMarkup(scene) {
+  const spec = SCENES[scene]
+  const fills = ORDER.map(
+    (name) =>
+      `<img class="scene-fill" data-colour="${name}" alt="" src="${base}art/${spec.file}-${name}.png?v=${spec.v}">`,
+  ).join("")
+  return `<div class="scene-sheet">${fills}<img class="scene-lines" alt="" src="${base}art/${spec.file}-lines.png?v=${spec.v}"></div>`
 }
 
 export function createPicture(root) {
@@ -50,9 +51,15 @@ export function createPicture(root) {
   let wanted = ""
   let page = null
   let finish = () => {}
+  let settle = null
 
   function hide() {
     waiting = false
+    if (settle) {
+      const done = settle
+      settle = null
+      done("left")
+    }
     root.hidden = true
     root.replaceChildren()
   }
@@ -88,38 +95,16 @@ export function createPicture(root) {
     finish()
   }
 
-  function askWho() {
-    root.className = "is-who"
-    root.replaceChildren()
-    page = null
-    const row = document.createElement("div")
-    row.className = "who-row"
-    for (const [kind, en, ru] of [
-      ["boy", "Boy", "Мальчик"],
-      ["girl", "Girl", "Девочка"],
-    ]) {
-      const button = document.createElement("button")
-      button.type = "button"
-      button.className = "who-choice"
-      button.innerHTML = `${personSvg(kind)}<span class="btn-en">${en}</span><span class="btn-ru" lang="ru">${ru}</span>`
-      button.setAttribute("aria-label", `${en}. ${ru}`)
-      button.addEventListener("click", () => {
-        if (!waiting) return
-        waiting = false
-        finish(kind)
-      })
-      row.append(button)
-    }
-    root.append(row)
-  }
-
-  function showScene(id) {
+  function showScene(scene) {
+    const spec = SCENES[scene]
     root.className = "is-paint"
     root.replaceChildren()
     page = document.createElement("div")
     page.className = "colour-page scene"
-    page.dataset.scene = id
-    page.innerHTML = sceneSvg(id)
+    page.dataset.scene = scene
+    root.style.setProperty("--scene-w", spec.w)
+    root.style.setProperty("--scene-h", spec.h)
+    page.innerHTML = sceneMarkup(scene)
     page.setAttribute("role", "img")
     page.setAttribute("aria-label", "Colouring picture")
     root.append(column(LEFT), page, column(RIGHT))
@@ -132,18 +117,11 @@ export function createPicture(root) {
     let step = 0
 
     const run = async () => {
-      waiting = true
-      askWho()
-      handlers.line = boyOrGirlLine()
-      handlers.onLine(handlers.line)
-      const kind = await new Promise((resolve) => {
-        finish = resolve
-      })
-      if (!handlers.isCurrent()) return
-      showScene(nextScene(kind))
-      while (step < ORDER.length) {
+      showScene(handlers.scene || "santa")
+      const order = shuffle(ORDER)
+      while (step < order.length) {
         if (!handlers.isCurrent()) return
-        wanted = ORDER[step]
+        wanted = order[step]
         handlers.onProgress(step)
         handlers.line = whereColourLine(wanted)
         waiting = true
@@ -159,13 +137,42 @@ export function createPicture(root) {
         step += 1
         handlers.onProgress(step)
       }
-      await new Promise((resolve) => {
-        window.setTimeout(resolve, 700)
-      })
+      if (!handlers.isCurrent()) return "left"
+      launchFireworks(page)
+      await playCheer()
+      if (!handlers.isCurrent()) return "left"
+      handlers.clearLine?.()
+      return await offerChoice()
     }
 
-    return run().then(() => {
-      if (handlers?.isCurrent()) hide()
+    return run()
+  }
+
+  function offerChoice() {
+    const bar = document.createElement("div")
+    bar.className = "colour-done"
+    bar.innerHTML = `
+      <button type="button" class="primary colour-again">
+        <span class="btn-en">Play again</span>
+        <span class="btn-ru" lang="ru">Играть снова</span>
+      </button>
+      <button type="button" class="colour-next">
+        <span class="btn-en">Next round</span>
+        <span class="btn-ru" lang="ru">Следующий раунд</span>
+      </button>
+    `
+    root.append(bar)
+    return new Promise((resolve) => {
+      settle = (choice) => {
+        settle = null
+        resolve(choice)
+      }
+      bar.querySelector(".colour-again").addEventListener("click", () => {
+        if (settle) settle("again")
+      })
+      bar.querySelector(".colour-next").addEventListener("click", () => {
+        if (settle) settle("next")
+      })
     })
   }
 

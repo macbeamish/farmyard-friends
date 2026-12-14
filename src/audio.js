@@ -10,6 +10,7 @@ let chime = null
 let primed = false
 let chimeToken = 0
 let chimeUrl = ""
+let cheerUrl = ""
 let blockedSrc = ""
 let blockedText = ""
 
@@ -115,11 +116,47 @@ function makeChimeUrl() {
   return URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }))
 }
 
+function makeCheerUrl() {
+  const rate = 22050
+  const count = Math.floor(rate * 1.7)
+  const pcm = new Int16Array(count)
+  ;[523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach((freq, index) => {
+    const start = Math.floor(rate * index * 0.11)
+    for (let i = start; i < count; i += 1) {
+      const t = (i - start) / rate
+      const env = Math.exp(-2.4 * t) * (1 - Math.exp(-t * 80))
+      const mixed = pcm[i] / 32767 + Math.sin(2 * Math.PI * freq * t) * env * 0.42
+      pcm[i] = Math.max(-1, Math.min(1, mixed)) * 32767
+    }
+  })
+  const buffer = new ArrayBuffer(44 + pcm.length * 2)
+  const view = new DataView(buffer)
+  const write = (offset, text) => {
+    for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i))
+  }
+  write(0, "RIFF")
+  view.setUint32(4, 36 + pcm.length * 2, true)
+  write(8, "WAVE")
+  write(12, "fmt ")
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, 1, true)
+  view.setUint32(24, rate, true)
+  view.setUint32(28, rate * 2, true)
+  view.setUint16(32, 2, true)
+  view.setUint16(34, 16, true)
+  write(36, "data")
+  view.setUint32(40, pcm.length * 2, true)
+  pcm.forEach((sample, index) => view.setInt16(44 + index * 2, sample, true))
+  return URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }))
+}
+
 function ensureElements() {
   if (voice) return
   voice = mountAudio("voice")
   chime = mountAudio("chime")
   chimeUrl = makeChimeUrl()
+  cheerUrl = makeCheerUrl()
   chime.src = chimeUrl
   chime.load()
 }
@@ -334,5 +371,22 @@ export function playChime() {
   pending?.catch(() => {})
   return new Promise((resolve) => {
     window.setTimeout(resolve, 700)
+  })
+}
+
+export function playCheer() {
+  ensureElements()
+  chimeToken += 1
+  chime.volume = 1
+  useSrc(chime, cheerUrl)
+  try {
+    chime.currentTime = 0
+  } catch {
+    /* replay from the start once the clip can seek */
+  }
+  const pending = chime.play()
+  pending?.catch(() => {})
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, 1800)
   })
 }

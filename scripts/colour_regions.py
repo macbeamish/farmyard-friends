@@ -1,0 +1,139 @@
+"""Colour the matching Christmas line drawing from the finished picture.
+
+The line drawing and the coloured picture are the same scene. Each paint
+layer keeps the real pixels from the finished picture, so the page looks
+like that illustration once the colours are in.
+"""
+
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+ROOT = Path(__file__).resolve().parents[1]
+ART = ROOT / "public" / "art"
+LINE = ROOT / "scripts" / "colour-sources" / "line.png"
+COLOR = ROOT / "scripts" / "colour-sources" / "color.png"
+NAMES = (
+    "red",
+    "orange",
+    "yellow",
+    "green",
+    "blue",
+    "purple",
+    "pink",
+    "brown",
+    "grey",
+    "black",
+    "white",
+    "beige",
+)
+FLAT = {
+    "red": (226, 61, 61),
+    "orange": (243, 146, 45),
+    "yellow": (245, 210, 52),
+    "green": (90, 170, 69),
+    "blue": (74, 144, 217),
+    "purple": (138, 95, 211),
+    "pink": (244, 140, 180),
+    "brown": (139, 90, 52),
+    "grey": (154, 160, 166),
+    "black": (42, 42, 42),
+    "white": (255, 255, 255),
+    "beige": (231, 210, 176),
+}
+
+
+def classify(rgb):
+    red = rgb[..., 0].astype(np.int16)
+    green = rgb[..., 1].astype(np.int16)
+    blue = rgb[..., 2].astype(np.int16)
+    mx = np.maximum(np.maximum(red, green), blue).astype(np.int16)
+    mn = np.minimum(np.minimum(red, green), blue).astype(np.int16)
+    spread = mx - mn
+    light = (mx + mn) // 2
+    rf = red.astype(np.float32)
+    gf = green.astype(np.float32)
+    bf = blue.astype(np.float32)
+    span = np.maximum(spread, 1).astype(np.float32)
+    hue = np.zeros(red.shape, dtype=np.float32)
+    red_max = (mx == red) & (spread > 0)
+    green_max = (mx == green) & (spread > 0)
+    blue_max = (mx == blue) & (spread > 0)
+    hue[red_max] = (60 * ((gf - bf) / span)[red_max]) % 360
+    hue[green_max] = (60 * ((bf - rf) / span)[green_max]) + 120
+    hue[blue_max] = (60 * ((rf - gf) / span)[blue_max]) + 240
+
+    name = np.full(red.shape, "grey", dtype=object)
+    # Neutrals first. Warm pale skin and wood stay out of grey and white.
+    neutral = spread < 26
+    name[neutral & (light >= 228)] = "white"
+    name[neutral & (light < 228) & (light >= 168) & (red > blue + 8)] = "beige"
+    name[neutral & (light < 228) & (light >= 168) & (red <= blue + 8)] = "white"
+    name[neutral & (light < 55)] = "black"
+    name[neutral & (light >= 55) & (light < 168)] = "grey"
+    name[light < 42] = "black"
+
+    colorful = spread >= 26
+    # Wood and the reindeer are warm but not as saturated as the carrots.
+    name[colorful & (hue >= 12) & (hue < 72)] = "brown"
+    name[colorful & (hue >= 12) & (hue < 46) & (spread >= 175)] = "orange"
+    name[colorful & (hue >= 46) & (hue < 72) & (light >= 165)] = "yellow"
+    name[colorful & ((hue < 14) | (hue >= 348))] = "red"
+    name[colorful & ((hue < 14) | (hue >= 348)) & (light >= 175) & (blue > 140)] = "pink"
+    # Faces are pale and only gently warm.
+    name[colorful & (light >= 180) & (hue < 42) & (spread < 150)] = "beige"
+    name[colorful & (hue >= 72) & (hue < 170)] = "green"
+    name[colorful & (hue >= 170) & (hue < 255)] = "blue"
+    name[colorful & (hue >= 255) & (hue < 320)] = "purple"
+    name[colorful & (hue >= 300) & (hue < 350) & (light >= 120) & (blue > green + 30)] = "pink"
+    name[colorful & (hue >= 320) & (hue < 348) & (light < 120)] = "red"
+    return name
+
+
+def build(line, color, prefix):
+    grey = line.mean(axis=2)
+    paper = grey > 210
+    paper = ndimage.binary_dilation(paper, iterations=1)
+    names = classify(color)
+    height, width = grey.shape
+
+    preview = np.full((height, width, 3), 255, dtype=np.uint8)
+    for name in NAMES:
+        mask = paper & (names == name)
+        layer = np.zeros((height, width, 4), dtype=np.uint8)
+        layer[mask, :3] = color[mask]
+        layer[mask, 3] = 255
+        Image.fromarray(layer).save(ART / f"{prefix}-{name}.png")
+        preview[mask] = color[mask]
+        print(f"{prefix} {name:7} {int(mask.sum())}")
+
+    alpha = np.clip((236 - grey) * 3.2, 0, 255).astype(np.uint8)
+    lines = np.zeros((height, width, 4), dtype=np.uint8)
+    lines[..., :3] = 28
+    lines[..., 3] = alpha
+    Image.fromarray(lines).save(ART / f"{prefix}-lines.png")
+    preview[alpha > 50] = line[alpha > 50]
+    sheet = Image.fromarray(preview)
+    sheet.thumbnail((1100, 825), Image.Resampling.LANCZOS)
+    sheet.save(ART / f"_{prefix}-preview.png")
+
+
+def main():
+    line = np.array(Image.open(LINE).convert("RGB"))
+    color = np.array(Image.open(COLOR).convert("RGB"))
+    build(line, color, "santa")
+
+
+def friends_page():
+    sheet = Image.open(ROOT / "scripts" / "colour-sources" / "sheet.png")
+    line = np.array(sheet.crop((0, 0, 1086, 716)).convert("RGB"))
+    color = np.array(
+        sheet.crop((0, 725, 1086, 1448)).resize((1086, 716), Image.Resampling.LANCZOS).convert("RGB")
+    )
+    build(line, color, "friends")
+
+
+if __name__ == "__main__":
+    friends_page()

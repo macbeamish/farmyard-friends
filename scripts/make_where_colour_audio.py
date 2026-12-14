@@ -84,20 +84,18 @@ def write_mp3(name: str, samples: np.ndarray) -> None:
 async def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     TMP.mkdir(parents=True, exist_ok=True)
-    jobs = [("lead", "Where is the"), ("tail", "colour?")]
+    jobs = [("lead", "Where is the colour")]
     jobs += [(f"word-{word}", word) for word in COLOURS]
     for start in range(0, len(jobs), 4):
         await asyncio.gather(*(render(name, text) for name, text in jobs[start : start + 4]))
 
     gap = np.zeros(int(SAMPLE_RATE * PAUSE), dtype=np.float32)
     lead = decode(TMP / "_where_lead.mp3")
-    tail = decode(TMP / "_where_tail.mp3")
     lead = lead[edges(lead)[0] : edges(lead)[1]]
-    tail = tail[edges(tail)[0] : edges(tail)[1]]
     for word in COLOURS:
         spoken = decode(TMP / f"_where_word-{word}.mp3")
         spoken = spoken[edges(spoken)[0] : edges(spoken)[1]]
-        write_mp3(f"where-colour-{word}", np.concatenate([lead, gap, spoken, gap, tail]))
+        write_mp3(f"where-colour-{word}", np.concatenate([lead, gap, spoken, gap]))
     for path in TMP.glob("_where_*"):
         path.unlink()
 

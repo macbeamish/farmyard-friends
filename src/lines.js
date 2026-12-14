@@ -5,7 +5,7 @@ const base = import.meta.env.BASE_URL
 const REAL_CALLS = new Set(["says-mouse", "says-goat", "says-rooster", "says-goose"])
 
 export function clip(name, text) {
-  const version = name.startsWith("where-") ? "?v=3" : REAL_CALLS.has(name) ? "?v=2" : ""
+  const version = name.startsWith("where-colour-") ? "?v=4" : name.startsWith("where-") ? "?v=3" : REAL_CALLS.has(name) ? "?v=2" : ""
   return { src: `${base}audio/${name}.mp3${version}`, text }
 }
 
@@ -52,7 +52,7 @@ export function colourLine(fruit) {
 }
 
 export function whereColourLine(colour) {
-  return single(`where-colour-${colour}`, `Where is the ${colour} colour?`)
+  return single(`where-colour-${colour}`, `Where is the colour ${colour}?`)
 }
 
 function whereLine(animal) {
