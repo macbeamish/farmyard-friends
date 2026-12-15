@@ -120,23 +120,84 @@ function fullscreenActive() {
   )
 }
 
-function tuckBrowserBars() {
-  const html = document.documentElement
-  const body = document.body
-  const htmlOverflow = html.style.overflow
-  const bodyOverflow = body.style.overflow
-  html.style.overflow = "auto"
-  body.style.overflow = "auto"
-  const tall = Math.max(window.screen?.height || 0, window.innerHeight + 160)
-  body.style.minHeight = `${tall}px`
-  window.scrollTo(0, tall)
-  window.setTimeout(() => {
+function isIphone() {
+  return /iPhone|iPod/.test(navigator.userAgent || "")
+}
+
+function inHomeScreen() {
+  return window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches
+}
+
+function barsCollapsed() {
+  const view = window.visualViewport
+  if (!view || !window.screen?.height) return false
+  return window.screen.height - view.height - view.offsetTop <= 60
+}
+
+function iosHint() {
+  let hint = document.querySelector("#ios-hint")
+  if (!hint) {
+    hint = document.createElement("div")
+    hint.id = "ios-hint"
+    hint.hidden = true
+    hint.innerHTML = `<span>Swipe up</span><span lang="ru">Проведите вверх</span>`
+    document.querySelector("#app").append(hint)
+  }
+  return hint
+}
+
+function iosSpacer() {
+  let spacer = document.querySelector("#ios-spacer")
+  if (!spacer) {
+    spacer = document.createElement("div")
+    spacer.id = "ios-spacer"
+    spacer.setAttribute("aria-hidden", "true")
+    document.body.append(spacer)
+  }
+  return spacer
+}
+
+function lockIphoneFull() {
+  const root = document.documentElement
+  if (!root.classList.contains("is-ios-full")) return
+  root.classList.remove("is-ios-arming")
+  iosHint().hidden = true
+  const spacer = document.querySelector("#ios-spacer")
+  if (spacer) spacer.style.height = ""
+  window.scrollTo(0, 1)
+  fitViewport()
+}
+
+function enterIphoneFull() {
+  const root = document.documentElement
+  root.classList.add("is-filled")
+  labelFull(true)
+  if (inHomeScreen()) {
     fitViewport()
-    body.style.minHeight = ""
-    html.style.overflow = htmlOverflow
-    body.style.overflow = bodyOverflow
-    window.scrollTo(0, 0)
-  }, 350)
+    return
+  }
+  root.classList.add("is-ios-full", "is-ios-arming")
+  const spacer = iosSpacer()
+  spacer.style.height = `${Math.round((window.screen?.height || window.innerHeight) + 240)}px`
+  iosHint().hidden = true
+  window.scrollTo(0, 1)
+  spacer.scrollIntoView({ block: "end", inline: "nearest" })
+  window.setTimeout(() => {
+    if (!root.classList.contains("is-ios-full")) return
+    if (barsCollapsed()) lockIphoneFull()
+    else iosHint().hidden = false
+  }, 280)
+}
+
+function exitIphoneFull() {
+  const root = document.documentElement
+  root.classList.remove("is-ios-full", "is-ios-arming", "is-filled")
+  document.querySelector("#ios-spacer")?.remove()
+  const hint = document.querySelector("#ios-hint")
+  if (hint) hint.hidden = true
+  window.scrollTo(0, 0)
+  labelFull(false)
+  fitViewport()
 }
 
 function labelFull(on) {
@@ -158,15 +219,23 @@ function requestFullscreenNow(target) {
 }
 
 function phoneFallback() {
+  if (isIphone()) {
+    enterIphoneFull()
+    return
+  }
   if (!window.matchMedia("(pointer: coarse)").matches) return
   document.documentElement.classList.add("is-filled")
   labelFull(true)
-  tuckBrowserBars()
   fitViewport()
 }
 
 function toggleFull() {
   const root = document.documentElement
+  if (isIphone()) {
+    if (root.classList.contains("is-ios-full") || root.classList.contains("is-filled")) exitIphoneFull()
+    else enterIphoneFull()
+    return
+  }
   if (fullscreenActive()) {
     const exit = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen
     if (exit) {
@@ -219,6 +288,14 @@ function onFullscreenChange() {
 
 document.addEventListener("fullscreenchange", onFullscreenChange)
 document.addEventListener("webkitfullscreenchange", onFullscreenChange)
+
+function onIphoneViewport() {
+  if (document.documentElement.classList.contains("is-ios-arming") && barsCollapsed()) lockIphoneFull()
+}
+
+window.visualViewport?.addEventListener("resize", onIphoneViewport)
+window.visualViewport?.addEventListener("scroll", onIphoneViewport)
+window.addEventListener("scroll", onIphoneViewport, { passive: true })
 
 let game = null
 
