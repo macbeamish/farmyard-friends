@@ -89,53 +89,99 @@ def classify(rgb):
     name[colorful & (hue >= 255) & (hue < 320)] = "purple"
     name[colorful & (hue >= 300) & (hue < 350) & (light >= 120) & (blue > green + 30)] = "pink"
     name[colorful & (hue >= 320) & (hue < 348) & (light < 120)] = "red"
+    # Pale pink cloth was counted as white, so the white paint uncovered pink dresses.
+    name[
+        (name == "white")
+        & (light >= 165)
+        & (light < 254)
+        & (red > green + 4)
+        & (red >= blue)
+        & (blue + 4 > green)
+    ] = "pink"
     return name
 
 
-def build(line, color, prefix):
+def build(line, color, prefix, crisp=False, cover=False):
     grey = line.mean(axis=2)
     paper = grey > 210
     paper = ndimage.binary_dilation(paper, iterations=1)
     names = classify(color)
+    if crisp:
+        # White sparkles inside pink cloth belong to the pink paint.
+        pink = (names == "pink").astype(np.float32)
+        local = ndimage.uniform_filter(pink, size=11)
+        names = names.copy()
+        names[(names == "white") & (local > 0.22)] = "pink"
     height, width = grey.shape
-    # The coloured page has its own black outlines, a few pixels off the
-    # line drawing. Leave that echo out so each stroke is drawn once.
-    alpha_f = np.clip((236 - grey) * 3.2, 0, 255)
-    visible = alpha_f > 40
-    near_line = ndimage.distance_transform_edt(~visible) <= 8
-    echo = (color.mean(axis=2) < 85) & near_line
-    # Fill the gap the removed outline left with the neighbouring colour,
-    # stopping at the line drawing so the stroke stays single.
-    valid = paper & ~echo
-    _, (iy, ix) = ndimage.distance_transform_edt(~valid, return_indices=True)
-    gap = paper & ~visible & echo
-    names = names.copy()
-    names[gap] = names[iy[gap], ix[gap]]
-    source = color.copy()
-    source[gap] = color[iy[gap], ix[gap]]
+    if cover:
+        # Soft edges of the ink belong with the black paint, so the outlines
+        # stay hidden until black is chosen.
+        red = color[..., 0].astype(np.int16)
+        green = color[..., 1].astype(np.int16)
+        blue = color[..., 2].astype(np.int16)
+        mx = np.maximum(np.maximum(red, green), blue)
+        mn = np.minimum(np.minimum(red, green), blue)
+        spread = mx - mn
+        light = (mx + mn) // 2
+        core = (names == "black") | ((light < 48) & (spread < 36))
+        near = ndimage.distance_transform_edt(~core) <= 2
+        names = names.copy()
+        names[near & (spread < 42) & (light < 150)] = "black"
+    if cover:
+        # Every pixel of the finished picture stays in its own paint,
+        # including the black outlines.
+        source = color
+        preview = source.copy()
+        for name in NAMES:
+            mask = names == name
+            layer = np.zeros((height, width, 4), dtype=np.uint8)
+            layer[mask, :3] = source[mask]
+            layer[mask, 3] = 255
+            out = ART / f"{prefix}-{name}.png"
+            tmp = ART / f".{prefix}-{name}.tmp.png"
+            Image.fromarray(layer).save(tmp)
+            tmp.replace(out)
+            print(f"{prefix} {name:7} {int(mask.sum())}")
+    else:
+        # The coloured page has its own black outlines, a few pixels off the
+        # line drawing. Leave that echo out so each stroke is drawn once.
+        alpha_f = np.clip((150 - grey) * 10, 0, 255) if crisp else np.clip((236 - grey) * 3.2, 0, 255)
+        visible = alpha_f > 40
+        near_line = ndimage.distance_transform_edt(~visible) <= (5 if crisp else 8)
+        echo = (color.mean(axis=2) < (165 if crisp else 85)) & near_line
+        # Fill the gap the removed outline left with the neighbouring colour,
+        # stopping at the line drawing so the stroke stays single.
+        valid = paper & ~echo
+        _, (iy, ix) = ndimage.distance_transform_edt(~valid, return_indices=True)
+        gap = paper & ~visible & echo
+        names = names.copy()
+        names[gap] = names[iy[gap], ix[gap]]
+        source = color.copy()
+        source[gap] = color[iy[gap], ix[gap]]
 
-    preview = np.full((height, width, 3), 255, dtype=np.uint8)
-    for name in NAMES:
-        mask = paper & ~visible & (names == name)
-        layer = np.zeros((height, width, 4), dtype=np.uint8)
-        layer[mask, :3] = source[mask]
-        layer[mask, 3] = 255
-        out = ART / f"{prefix}-{name}.png"
-        tmp = ART / f".{prefix}-{name}.tmp.png"
-        Image.fromarray(layer).save(tmp)
-        tmp.replace(out)
-        preview[mask] = source[mask]
-        print(f"{prefix} {name:7} {int(mask.sum())}")
+        preview = np.full((height, width, 3), 255, dtype=np.uint8)
+        for name in NAMES:
+            mask = paper & ~visible & (names == name)
+            layer = np.zeros((height, width, 4), dtype=np.uint8)
+            layer[mask, :3] = source[mask]
+            layer[mask, 3] = 255
+            out = ART / f"{prefix}-{name}.png"
+            tmp = ART / f".{prefix}-{name}.tmp.png"
+            Image.fromarray(layer).save(tmp)
+            tmp.replace(out)
+            preview[mask] = source[mask]
+            print(f"{prefix} {name:7} {int(mask.sum())}")
 
-    alpha = np.clip((236 - grey) * 3.2, 0, 255).astype(np.uint8)
-    lines = np.zeros((height, width, 4), dtype=np.uint8)
-    lines[..., :3] = 28
-    lines[..., 3] = alpha
-    Image.fromarray(lines).save(ART / f"{prefix}-lines.png")
-    preview[alpha > 50] = line[alpha > 50]
-    sheet = Image.fromarray(preview)
-    sheet.thumbnail((1100, 825), Image.Resampling.LANCZOS)
-    sheet.save(ART / f"_{prefix}-preview.png")
+    if not cover:
+        alpha = alpha_f.astype(np.uint8)
+        lines = np.zeros((height, width, 4), dtype=np.uint8)
+        lines[..., :3] = 28
+        lines[..., 3] = alpha
+        Image.fromarray(lines).save(ART / f"{prefix}-lines.png")
+        preview[alpha > 50] = line[alpha > 50]
+        sheet = Image.fromarray(preview)
+        sheet.thumbnail((1100, 825), Image.Resampling.LANCZOS)
+        sheet.save(ART / f"_{prefix}-preview.png")
 
 
 def main():
@@ -145,12 +191,10 @@ def main():
 
 
 def friends_page():
-    sheet = Image.open(ROOT / "scripts" / "colour-sources" / "sheet.png")
-    line = np.array(sheet.crop((0, 0, 1086, 716)).convert("RGB"))
-    color = np.array(
-        sheet.crop((0, 725, 1086, 1448)).resize((1086, 716), Image.Resampling.LANCZOS).convert("RGB")
-    )
-    build(line, color, "friends")
+    color = np.array(Image.open(ROOT / "scripts" / "colour-sources" / "friends-print.png").convert("RGB"))
+    # One finished picture. The page stays white, and each paint uncovers
+    # its own pixels. There is no line drawing on top.
+    build(color, color, "friends", crisp=True, cover=True)
 
 
 if __name__ == "__main__":

@@ -55,7 +55,7 @@ def decode(path: Path) -> np.ndarray:
 
 
 def edges(samples: np.ndarray) -> tuple[int, int]:
-    found = np.flatnonzero(np.abs(samples) > 0.015)
+    found = np.flatnonzero(np.abs(samples) > 0.008)
     if len(found) == 0:
         return 0, len(samples)
     return int(found[0]), int(found[-1]) + 1
@@ -84,18 +84,15 @@ def write_mp3(name: str, samples: np.ndarray) -> None:
 async def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     TMP.mkdir(parents=True, exist_ok=True)
-    jobs = [("lead", "Where is the colour")]
-    jobs += [(f"word-{word}", word) for word in COLOURS]
-    for start in range(0, len(jobs), 4):
-        await asyncio.gather(*(render(name, text) for name, text in jobs[start : start + 4]))
-
-    gap = np.zeros(int(SAMPLE_RATE * PAUSE), dtype=np.float32)
-    lead = decode(TMP / "_where_lead.mp3")
-    lead = lead[edges(lead)[0] : edges(lead)[1]]
+    # Say the whole question in one breath so the colour word matches the sentence.
+    # A comma gives a short pause before the colour name.
     for word in COLOURS:
-        spoken = decode(TMP / f"_where_word-{word}.mp3")
-        spoken = spoken[edges(spoken)[0] : edges(spoken)[1]]
-        write_mp3(f"where-colour-{word}", np.concatenate([lead, gap, spoken, gap]))
+        await render(word, f"Where is the colour, {word}?")
+        spoken = decode(TMP / f"_where_{word}.mp3")
+        start, end = edges(spoken)
+        pad = int(SAMPLE_RATE * 0.06)
+        spoken = spoken[max(0, start - pad) : min(len(spoken), end + pad)]
+        write_mp3(f"where-colour-{word}", spoken)
     for path in TMP.glob("_where_*"):
         path.unlink()
 

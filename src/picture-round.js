@@ -33,7 +33,7 @@ function shuffle(list) {
 
 const SCENES = {
   santa: { file: "santa", w: 1448, h: 1086, v: 7 },
-  friends: { file: "friends", w: 1086, h: 716, v: 2 },
+  friends: { file: "friends", w: 1448, h: 1086, v: 5, blank: true },
 }
 
 function sceneMarkup(scene) {
@@ -42,7 +42,10 @@ function sceneMarkup(scene) {
     (name) =>
       `<img class="scene-fill" data-colour="${name}" alt="" src="${base}art/${spec.file}-${name}.png?v=${spec.v}">`,
   ).join("")
-  return `<div class="scene-sheet">${fills}<img class="scene-lines" alt="" src="${base}art/${spec.file}-lines.png?v=${spec.v}"></div>`
+  const lines = spec.blank
+    ? ""
+    : `<img class="scene-lines" alt="" src="${base}art/${spec.file}-lines.png?v=${spec.v}">`
+  return `<div class="scene-sheet${spec.blank ? " is-blank" : ""}">${fills}${lines}</div>`
 }
 
 export function createPicture(root) {
@@ -130,9 +133,9 @@ export function createPicture(root) {
           finish = () => resolve()
         })
         if (!handlers.isCurrent()) return
-        await playChime()
+        playChime()
         await new Promise((resolve) => {
-          window.setTimeout(resolve, 450)
+          window.setTimeout(resolve, 180)
         })
         step += 1
         handlers.onProgress(step)
@@ -149,16 +152,20 @@ export function createPicture(root) {
   }
 
   function offerChoice() {
+    root.classList.add("is-finished")
     const bar = document.createElement("div")
     bar.className = "colour-done"
     bar.innerHTML = `
-      <button type="button" class="primary colour-again">
-        <span class="btn-en">Play again</span>
-        <span class="btn-ru" lang="ru">Играть снова</span>
+      <button type="button" class="colour-again" aria-label="Play again. Играть снова">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M20 12a8 8 0 1 1-2.3-5.6" />
+          <path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M20 4v5h-5" />
+        </svg>
       </button>
-      <button type="button" class="colour-next">
-        <span class="btn-en">Next round</span>
-        <span class="btn-ru" lang="ru">Следующий раунд</span>
+      <button type="button" class="colour-next" aria-label="Next round. Следующий раунд">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 12h13M13 6l6 6-6 6" />
+        </svg>
       </button>
     `
     root.append(bar)
