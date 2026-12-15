@@ -1,6 +1,7 @@
 import { FEED_ANIMALS, MEMORY_ANIMALS } from "./animals.js"
 import { preloadVoices, unlockAudio, warmClip } from "./audio.js"
 import { createPicture } from "./picture-round.js"
+import { createSeek } from "./seek-round.js"
 import { createFeed } from "./feed.js"
 import { FRUITS } from "./fruits.js"
 import { createGame } from "./game.js"
@@ -12,6 +13,9 @@ const base = import.meta.env.BASE_URL
 for (const fruit of FRUITS) warmClip(`${base}audio/name-${fruit.id}.mp3`)
 for (const colourName of ["red", "orange", "yellow", "green", "blue", "purple", "pink", "brown", "grey", "black", "white", "beige"]) {
   warmClip(`${base}audio/where-colour-${colourName}.mp3`)
+}
+for (const item of ["santa", "snowflake", "reindeer", "sleigh", "bell", "snowman", "cat", "dog", "horse"]) {
+  warmClip(`${base}audio/where-seek-${item}.mp3`)
 }
 for (const animal of MEMORY_ANIMALS) warmClip(`${base}audio/name-${animal.id}.mp3`)
 
@@ -35,6 +39,32 @@ const hud = document.querySelector("#hud")
 const memory = createMemory(document.querySelector("#memory"))
 const feed = createFeed(document.querySelector("#feed"))
 const picture = createPicture(document.querySelector("#colour"))
+const seek = createSeek(document.querySelector("#seek"))
+const roundChoice = document.querySelector("#round-choice")
+let resolveRoundChoice = null
+
+function hideRoundChoice() {
+  roundChoice.hidden = true
+  const pending = resolveRoundChoice
+  resolveRoundChoice = null
+  if (pending) pending("left")
+}
+
+function askRoundChoice() {
+  roundChoice.hidden = false
+  return new Promise((resolve) => {
+    resolveRoundChoice = resolve
+  })
+}
+
+roundChoice.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-choice]")
+  if (!button || !resolveRoundChoice) return
+  const pending = resolveRoundChoice
+  resolveRoundChoice = null
+  roundChoice.hidden = true
+  pending(button.dataset.choice)
+})
 
 function setCaption(text) {
   caption.textContent = text
@@ -73,6 +103,7 @@ function showEnd() {
   playButton.disabled = false
   again.disabled = true
   skip.hidden = true
+  hideRoundChoice()
 }
 
 const ui = {
@@ -89,6 +120,9 @@ const ui = {
   memory,
   feed,
   picture,
+  seek,
+  askRoundChoice,
+  hideRoundChoice,
   onAgain(handler) {
     again.addEventListener("click", handler)
   },

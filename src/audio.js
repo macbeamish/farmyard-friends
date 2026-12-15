@@ -10,6 +10,7 @@ let chime = null
 let primed = false
 let chimeToken = 0
 let chimeUrl = ""
+let jingleUrl = ""
 let cheerUrl = ""
 let blockedSrc = ""
 let blockedText = ""
@@ -151,12 +152,55 @@ function makeCheerUrl() {
   return URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }))
 }
 
+function makeJingleUrl() {
+  const rate = 22050
+  const count = Math.floor(rate * 0.7)
+  const pcm = new Int16Array(count)
+  const strike = (start, freq, gain) => {
+    const partials = [1, 2.4, 3.05, 4.2]
+    const amps = [0.28, 0.55, 0.34, 0.16]
+    for (let i = start; i < count; i += 1) {
+      const t = (i - start) / rate
+      const env = Math.exp(-6.4 * t) * (1 - Math.exp(-t * 220))
+      let tone = 0
+      for (let n = 0; n < partials.length; n += 1) tone += Math.sin(2 * Math.PI * freq * partials[n] * t) * amps[n]
+      const click = (Math.random() * 2 - 1) * Math.exp(-t * 90) * 0.12
+      const mixed = pcm[i] / 32767 + (tone * env + click) * gain
+      pcm[i] = Math.max(-1, Math.min(1, mixed)) * 32767
+    }
+  }
+  ;[1568, 1976, 2349].forEach((freq, index) => {
+    strike(Math.floor(rate * index * 0.09), freq, 0.72)
+  })
+  const buffer = new ArrayBuffer(44 + pcm.length * 2)
+  const view = new DataView(buffer)
+  const write = (offset, text) => {
+    for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i))
+  }
+  write(0, "RIFF")
+  view.setUint32(4, 36 + pcm.length * 2, true)
+  write(8, "WAVE")
+  write(12, "fmt ")
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, 1, true)
+  view.setUint32(24, rate, true)
+  view.setUint32(28, rate * 2, true)
+  view.setUint16(32, 2, true)
+  view.setUint16(34, 16, true)
+  write(36, "data")
+  view.setUint32(40, pcm.length * 2, true)
+  pcm.forEach((sample, index) => view.setInt16(44 + index * 2, sample, true))
+  return URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }))
+}
+
 function ensureElements() {
   if (voice) return
   voice = mountAudio("voice")
   chime = mountAudio("chime")
   chimeUrl = makeChimeUrl()
   cheerUrl = makeCheerUrl()
+  jingleUrl = makeJingleUrl()
   chime.src = chimeUrl
   chime.load()
 }
@@ -362,6 +406,23 @@ export function playChime() {
   chimeToken += 1
   chime.volume = 1
   useSrc(chime, chimeUrl)
+  try {
+    chime.currentTime = 0
+  } catch {
+    /* replay from the start once the clip can seek */
+  }
+  const pending = chime.play()
+  pending?.catch(() => {})
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, 700)
+  })
+}
+
+export function playJingle() {
+  ensureElements()
+  chimeToken += 1
+  chime.volume = 1
+  useSrc(chime, jingleUrl)
   try {
     chime.currentTime = 0
   } catch {

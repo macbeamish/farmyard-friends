@@ -4,7 +4,7 @@ import { FRUITS } from "./fruits.js"
 import { promptFor } from "./lines.js"
 import { burstStarsAt } from "./stars.js"
 
-const LAST_ROUND = 8
+const LAST_ROUND = 9
 
 const ROUNDS = {
   1: {
@@ -16,26 +16,30 @@ const ROUNDS = {
     helpRu: "Выбери цвет.",
   },
   3: {
+    help: "Tap what you hear.",
+    helpRu: "Нажми на то, что слышишь.",
+  },
+  4: {
     help: "Match each fruit with its name.",
     helpRu: "Соедини каждый фрукт с его названием.",
   },
-  4: {
+  5: {
     help: "Feed the animals by dragging the fruit to them.",
     helpRu: "Покорми животных, перетащив к ним фрукты.",
   },
-  5: {
+  6: {
     help: "Tap the animal that makes the sound.",
     helpRu: "Нажми на животное, которое издаёт этот звук.",
   },
-  6: {
+  7: {
     help: "Tap the animal you hear.",
     helpRu: "Нажми на животное, которое слышишь.",
   },
-  7: {
+  8: {
     help: "Match each animal with its name.",
     helpRu: "Соедини каждое животное с его названием.",
   },
-  8: {
+  9: {
     help: "Tap the animal you hear to save it.",
     helpRu: "Нажми на животное, которое слышишь, чтобы спасти его.",
   },
@@ -82,6 +86,8 @@ export function createGame(farm, ui) {
     ui.memory.hide()
     ui.feed.hide()
     ui.picture.hide()
+    ui.seek.hide()
+    ui.hideRoundChoice()
     ui.showHud()
     ui.setRound(ROUNDS[1])
     ui.setProgress(0, 12)
@@ -93,7 +99,8 @@ export function createGame(farm, ui) {
     ui.memory.hide()
     ui.feed.hide()
     ui.picture.hide()
-    if (round === 1 || round === 2 || round === 3 || round === 4 || round === 7) farm.hideAnimals()
+    ui.seek.hide()
+    if (round === 1 || round === 2 || round === 3 || round === 4 || round === 5 || round === 8) farm.hideAnimals()
     else if (round === LAST_ROUND) farm.showMonsters()
     else farm.showBigAnimals()
     if (round === 1) {
@@ -105,14 +112,18 @@ export function createGame(farm, ui) {
       return
     }
     if (round === 3) {
-      await runMemory(my, FRUITS)
+      await runSeek(my)
       return
     }
     if (round === 4) {
+      await runMemory(my, FRUITS)
+      return
+    }
+    if (round === 5) {
       await runFeed(my)
       return
     }
-    if (round === 7) {
+    if (round === 8) {
       await runMemory(my, MEMORY_ANIMALS)
       return
     }
@@ -150,6 +161,12 @@ export function createGame(farm, ui) {
       },
     })
     if (my !== turn) return
+    const choice = await askToContinue(my)
+    if (choice === "again") {
+      await runMemory(my, items)
+      return
+    }
+    if (choice !== "next") return
     ui.memory.hide()
     await completeRound(my)
   }
@@ -188,6 +205,36 @@ export function createGame(farm, ui) {
     await completeRound(my)
   }
 
+  async function runSeek(my) {
+    waiting = false
+    ui.setReady(false)
+    ui.setProgress(0, 9)
+    ui.setCaption("")
+    current = null
+    if (my !== turn) return
+    await ui.seek.play({
+      isCurrent: () => my === turn,
+      onProgress(done) {
+        ui.setProgress(done, 9)
+      },
+      onLine(line) {
+        if (my !== turn) return
+        current = line
+        ui.setCaption(line.text)
+        speakLine(line)
+      },
+    })
+    if (my !== turn) return
+    const choice = await askToContinue(my)
+    if (choice === "again") {
+      await runSeek(my)
+      return
+    }
+    if (choice !== "next") return
+    ui.seek.hide()
+    await completeRound(my)
+  }
+
   async function runFeed(my) {
     waiting = false
     ui.setReady(false)
@@ -209,6 +256,12 @@ export function createGame(farm, ui) {
       },
     })
     if (my !== turn) return
+    const choice = await askToContinue(my)
+    if (choice === "again") {
+      await runFeed(my)
+      return
+    }
+    if (choice !== "next") return
     ui.feed.hide()
     await completeRound(my)
   }
@@ -232,6 +285,8 @@ export function createGame(farm, ui) {
     ui.memory.hide()
     ui.feed.hide()
     ui.picture.hide()
+    ui.seek.hide()
+    ui.hideRoundChoice()
     farm.resetVisuals()
     if (round >= LAST_ROUND) {
       ui.showEnd()
@@ -242,7 +297,7 @@ export function createGame(farm, ui) {
   }
 
   async function onPick(id) {
-    if (round < 5 || round === 7 || !waiting) return
+    if (round < 6 || round === 8 || !waiting) return
     const my = turn
     const animal = queue[index]
     if (id !== animal.id) {
@@ -263,7 +318,7 @@ export function createGame(farm, ui) {
     ui.setReady(false)
     ui.setProgress(index + 1, queue.length)
     farm.celebrate(animal.id)
-    if (round === 6 || round === LAST_ROUND) {
+    if (round === 7 || round === LAST_ROUND) {
       const box = farm.screenBox(animal.id)
       if (box) burstStarsAt(box)
       const leaving = round === LAST_ROUND ? farm.dismissMonster(animal.id) : null
@@ -282,7 +337,32 @@ export function createGame(farm, ui) {
       await ask(my)
       return
     }
+    const choice = await askToContinue(my)
+    if (choice === "again") {
+      await replayAnimals(my)
+      return
+    }
+    if (choice !== "next") return
     await completeRound(my)
+  }
+
+  async function askToContinue(my) {
+    current = null
+    ui.setCaption("")
+    stopSpeaking()
+    const choice = await ui.askRoundChoice()
+    if (my !== turn) return "left"
+    return choice
+  }
+
+  async function replayAnimals(my) {
+    farm.resetVisuals()
+    if (round === LAST_ROUND) farm.showMonsters()
+    else farm.showBigAnimals()
+    queue = shuffle(FARM_ANIMALS)
+    index = 0
+    ui.setProgress(0, queue.length)
+    await ask(my)
   }
 
   async function completeRound(my) {

@@ -1,4 +1,4 @@
-"""Record 'Where is the … colour?' with a short pause around the colour word."""
+"""Record the first three rounds in one voice, each question in a single take."""
 
 import asyncio
 import subprocess
@@ -72,30 +72,74 @@ def write_mp3(name: str, samples: np.ndarray) -> None:
         handle.setframerate(SAMPLE_RATE)
         handle.writeframes(pcm.tobytes())
     dest = OUT / f"{name}.mp3"
+    staged = dest.with_suffix(".tmp.mp3")
     subprocess.run(
-        [FFMPEG, "-y", "-i", str(wav), "-codec:a", "libmp3lame", "-qscale:a", "4", str(dest)],
+        [FFMPEG, "-y", "-i", str(wav), "-codec:a", "libmp3lame", "-qscale:a", "4", str(staged)],
         check=True,
         capture_output=True,
     )
     wav.unlink()
+    staged.replace(dest)
     print("saved", name, flush=True)
 
 
+def trimmed(samples: np.ndarray) -> np.ndarray:
+    start, end = edges(samples)
+    pad = int(SAMPLE_RATE * 0.06)
+    return samples[max(0, start - pad) : min(len(samples), end + pad)]
+
+
 async def main() -> None:
+    import make_where_seek_audio as seek
+
     OUT.mkdir(parents=True, exist_ok=True)
     TMP.mkdir(parents=True, exist_ok=True)
-    # Say the whole question in one breath so the colour word matches the sentence.
-    # A comma gives a short pause before the colour name.
+    # One take per question, all with the same voice, pace, and pitch. A comma is the pause.
     for word in COLOURS:
+        if word == "blue":
+            continue
         await render(word, f"Where is the colour, {word}?")
-        spoken = decode(TMP / f"_where_{word}.mp3")
-        start, end = edges(spoken)
-        pad = int(SAMPLE_RATE * 0.06)
-        spoken = spoken[max(0, start - pad) : min(len(spoken), end + pad)]
-        write_mp3(f"where-colour-{word}", spoken)
+        seek.write_mp3(f"where-colour-{word}", trimmed(decode(TMP / f"_where_{word}.mp3")))
+    for name, word in seek.ITEMS:
+        # "Dog" after a comma is one chopped syllable. Say it inside the question.
+        text = "Where is the dog?" if name == "dog" else f"Where is the, {word}?"
+        await render(name, text)
+        seek.write_mp3(f"where-seek-{name}", trimmed(decode(TMP / f"_where_{name}.mp3")))
+    await record_blue()
+    for path in TMP.glob("_where_*"):
+        path.unlink()
+
+
+async def record_blue() -> None:
+    import make_where_seek_audio as seek
+
+    TMP.mkdir(parents=True, exist_ok=True)
+    # The calm "Blue." is the reading that sounds right. The question ending bends the word.
+    await render("lead", "Where is the colour")
+    await render("blue", "Blue.")
+    lead = decode(TMP / "_where_lead.mp3")
+    name = decode(TMP / "_where_blue.mp3")
+    seek.write_mp3("where-colour-blue", seek.named_like_the_animals(lead, name))
+    for path in TMP.glob("_where_*"):
+        path.unlink()
+
+
+async def record_dog() -> None:
+    import make_where_seek_audio as seek
+
+    TMP.mkdir(parents=True, exist_ok=True)
+    await render("dog", "Where is the dog?")
+    seek.write_mp3("where-seek-dog", trimmed(decode(TMP / "_where_dog.mp3")))
     for path in TMP.glob("_where_*"):
         path.unlink()
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    import sys
+
+    if len(sys.argv) > 1 and sys.argv[1] == "dog":
+        asyncio.run(record_dog())
+    elif len(sys.argv) > 1 and sys.argv[1] == "blue":
+        asyncio.run(record_blue())
+    else:
+        asyncio.run(main())
