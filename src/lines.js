@@ -8,7 +8,7 @@ export function clip(name, text) {
   const version = name.startsWith("where-colour-")
     ? "?v=13"
     : name.startsWith("where-seek-")
-      ? "?v=9"
+      ? "?v=10"
       : name.startsWith("where-")
         ? "?v=3"
         : REAL_CALLS.has(name)

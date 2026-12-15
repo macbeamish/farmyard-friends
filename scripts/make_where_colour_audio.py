@@ -101,10 +101,12 @@ async def main() -> None:
         await render(word, f"Where is the colour, {word}?")
         seek.write_mp3(f"where-colour-{word}", trimmed(decode(TMP / f"_where_{word}.mp3")))
     for name, word in seek.ITEMS:
-        # "Dog" after a comma is one chopped syllable. Say it inside the question.
-        text = "Where is the dog?" if name == "dog" else f"Where is the, {word}?"
-        await render(name, text)
+        if name in {"dog", "santa"}:
+            continue
+        await render(name, f"Where is the, {word}?")
         seek.write_mp3(f"where-seek-{name}", trimmed(decode(TMP / f"_where_{name}.mp3")))
+    await record_dog()
+    await record_santa()
     await record_blue()
     for path in TMP.glob("_where_*"):
         path.unlink()
@@ -120,6 +122,48 @@ async def record_blue() -> None:
     lead = decode(TMP / "_where_lead.mp3")
     name = decode(TMP / "_where_blue.mp3")
     seek.write_mp3("where-colour-blue", seek.named_like_the_animals(lead, name))
+    for path in TMP.glob("_where_*"):
+        path.unlink()
+
+
+def without_final_jump(samples: np.ndarray) -> np.ndarray:
+    """Cut the little pitch crack at the end of 'Claus'."""
+    hop = int(SAMPLE_RATE * 0.03)
+    win = int(SAMPLE_RATE * 0.04)
+    voiced: list[tuple[int, float]] = []
+    for start in range(0, len(samples) - win, hop):
+        piece = samples[start : start + win]
+        if float(np.sqrt(np.mean(piece**2))) < 0.03:
+            continue
+        piece = piece - piece.mean()
+        corr = np.correlate(piece, piece, mode="full")[len(piece) - 1 :]
+        low = int(SAMPLE_RATE / 420)
+        high = int(SAMPLE_RATE / 90)
+        peak = low + int(np.argmax(corr[low:high]))
+        voiced.append((start, SAMPLE_RATE / peak))
+    cut = len(samples)
+    for index in range(len(voiced) - 1, 0, -1):
+        earlier = voiced[index - 1][1]
+        if abs(voiced[index][1] - earlier) > 70 and voiced[index][0] > voiced[-1][0] - int(SAMPLE_RATE * 0.22):
+            cut = voiced[index][0]
+        else:
+            break
+    spoken = samples[:cut].copy()
+    fade = int(SAMPLE_RATE * 0.04)
+    if len(spoken) > fade:
+        spoken[-fade:] *= np.linspace(1, 0, fade)
+    return spoken
+
+
+async def record_santa() -> None:
+    import make_where_seek_audio as seek
+
+    TMP.mkdir(parents=True, exist_ok=True)
+    await render("lead", "Where is the")
+    await render("santa", "Santa Claus.")
+    lead = decode(TMP / "_where_lead.mp3")
+    name = without_final_jump(decode(TMP / "_where_santa.mp3"))
+    seek.write_mp3("where-seek-santa", seek.named_like_the_animals(lead, name))
     for path in TMP.glob("_where_*"):
         path.unlink()
 
@@ -141,5 +185,7 @@ if __name__ == "__main__":
         asyncio.run(record_dog())
     elif len(sys.argv) > 1 and sys.argv[1] == "blue":
         asyncio.run(record_blue())
+    elif len(sys.argv) > 1 and sys.argv[1] == "santa":
+        asyncio.run(record_santa())
     else:
         asyncio.run(main())

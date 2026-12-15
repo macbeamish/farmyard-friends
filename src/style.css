@@ -1105,7 +1105,7 @@ body:has(#seek:not([hidden])) #stage canvas {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px 24px 12px;
+  padding: 2px 8px 4px;
   container-type: size;
 }
 
@@ -1587,4 +1587,51 @@ html.is-filled body:has(#colour:not([hidden])) #caption {
 body:has(#colour:not([hidden])) #progress,
 body:has(#seek:not([hidden])) #progress {
   display: none;
+}
+
+body:has(#seek:not([hidden])) #topbar {
+  align-items: center;
+  gap: 4px;
+  padding-top: 2px;
+  padding-bottom: 0;
+}
+
+body:has(#seek:not([hidden])) .caption-card {
+  padding: 1px 8px 2px;
+  border-radius: 10px;
+}
+
+body:has(#seek:not([hidden])) #round-help,
+body:has(#seek:not([hidden])) #round-help-ru,
+html.is-filled body:has(#seek:not([hidden])) #round-help,
+html.is-filled body:has(#seek:not([hidden])) #round-help-ru,
+html:fullscreen body:has(#seek:not([hidden])) #round-help,
+html:fullscreen body:has(#seek:not([hidden])) #round-help-ru {
+  display: inline;
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+body:has(#seek:not([hidden])) #round-help-ru::before {
+  content: " · ";
+}
+
+body:has(#seek:not([hidden])) #caption,
+html.is-filled body:has(#seek:not([hidden])) #caption,
+html:fullscreen body:has(#seek:not([hidden])) #caption {
+  min-height: 0;
+  margin-top: 0;
+  font-size: 0.72rem;
+  line-height: 1.05;
+}
+
+body:has(#seek:not([hidden])) button.icon {
+  width: 34px;
+  height: 34px;
+}
+
+body:has(#seek:not([hidden])) #full {
+  padding: 2px 8px;
+  font-size: 0.68rem;
 }
